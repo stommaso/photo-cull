@@ -29,6 +29,9 @@ def explain(rows):
         if r.get('action') == 'suggest-reject': tags.append('suggested')
         if r.get('action') == 'suggest-keep' and n > 1: tags.append('pick')
         out[r['file']] = (tags, ' '.join(text))
+    if any(not r.get('comment') for r in rows):  # a pick counts only if every shot of the group was looked at
+        for tags, _ in out.values():
+            if 'pick' in tags: tags.remove('pick')
     return out
 
 def main():

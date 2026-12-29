@@ -68,7 +68,41 @@ def measure(path):
     return dict(path=path, taken=t, sharp=round(sharp, 4), fx=round(fx, 3), fy=round(fy, 3),
                 dark=round(float((a < 8).mean()), 3), bright=round(float((a > 247).mean()), 3), thumb=small.tobytes().hex(), kind='photo', secs=0, raw=raw_of(path))
 
-def flag(rows):
+ORB = cv2.ORB_create(1500)
+
+def points(path):
+    """Recognisable details of a photo, used to tell whether two photos show the same scene."""
+    im = Image.open(path); im.draft('L', (700, 700))
+    im = ImageOps.exif_transpose(im).convert('L'); im.thumbnail((640, 640))
+    keys, desc = ORB.detectAndCompute(np.asarray(im), None)
+    return im.width > im.height, np.float32([k.pt for k in keys]), desc
+
+def shared(a, b):
+    """How many details line up between two photos; 0 when one is portrait and the other landscape."""
+    if a[0] != b[0] or a[2] is None or b[2] is None or min(len(a[2]), len(b[2])) < 10: return 0
+    pairs = [m[0] for m in cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(a[2], b[2], k=2) if len(m) == 2 and m[0].distance < 0.75 * m[1].distance]
+    if len(pairs) < 8: return 0
+    cv2.setRNGSeed(1)
+    _, ok = cv2.findHomography(a[1][[m.queryIdx for m in pairs]], b[1][[m.trainIdx for m in pairs]], cv2.RANSAC, 8)
+    return 0 if ok is None else int(ok.sum())
+
+def compare(rows, out, deadline):
+    """Compare each photo with the one before it: {(path, path): shared details}, or None if time runs out."""
+    cache, found, last = os.path.join(out, 'matches.csv'), {}, (None, None)
+    if os.path.exists(cache):
+        with open(cache, newline='') as f: found = {(r[0], r[1]): int(r[2]) for r in csv.reader(f) if len(r) == 3}
+    rows = sorted((r for r in rows if r['kind'] == 'photo'), key=lambda r: (r['taken'], r['path']))
+    with open(cache, 'a', newline='') as f:
+        for q, r in zip(rows, rows[1:]):
+            key = (q['path'], r['path'])
+            if key in found or r['taken'] - q['taken'] > 90: continue
+            if time.time() > deadline: return None
+            a = last[1] if last[0] == q['path'] else points(q['path'])
+            b = points(r['path']); last = (r['path'], b)
+            found[key] = shared(a, b); csv.writer(f).writerow([*key, found[key]]); f.flush()
+    return found
+
+def flag(rows, matches):
     """Return (row, group, reasons): similar shots, single shots that look soft or badly exposed, then every video."""
     videos = sorted((r for r in rows if r['kind'] == 'video'), key=lambda r: (r['taken'], r['path']))
     rows = [r for r in rows if r['kind'] == 'photo']
@@ -88,7 +122,9 @@ def flag(rows):
         if gap <= 3 and np.abs(a - b).mean() <= 25: return True  # burst
         if gap > 90: return False
         a, b = a - a.mean(), b - b.mean()  # another take of the same scene, even if the exposure changed
-        return (a * b).sum() >= 0.85 * np.sqrt((a * a).sum() * (b * b).sum()) > 0
+        layout = (a * b).sum() / max(np.sqrt((a * a).sum() * (b * b).sum()), 1)
+        same = matches.get((q['path'], r['path']), 0)
+        return layout >= 0.85 or same >= 35 or layout >= 0.75 and same >= 15
     groups, group = [], []
     for r in sorted(rows, key=lambda r: (r['taken'], r['path'])):
         if group and not alike(r, group[-1]):
@@ -188,7 +224,10 @@ def main():
     left = [x for x in photos if x not in done]
     print(f'scored {len(photos) - len(left)} of {len(photos)}')
     if left and time.time() - t0 > a.budget: return print('RERUN to continue')
-    flagged = flag([done[x] for x in photos if x in done])
+    rows = [done[x] for x in photos if x in done]
+    matches = compare(rows, out, t0 + a.budget)
+    if matches is None: return print('RERUN to finish comparing photos')
+    flagged = flag(rows, matches)
     manifest = os.path.join(out, 'review.csv'); old = {}
     if os.path.exists(manifest):
         with open(manifest, newline='') as f:

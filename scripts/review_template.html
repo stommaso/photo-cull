@@ -3,9 +3,12 @@
 <style>
 :root{--bg:#191a1c;--panel:#232528;--line:#3a3d42;--text:#eceded;--dim:#a6abb2;--keep:#5fbf8a;--jpeg:#e3b04b;--drop:#ee7b6c;--size:260px}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{font:15px/1.45 system-ui,sans-serif;margin:0;background:var(--bg);color:var(--text)}
 button,select{font:inherit;font-size:14px;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px 11px;cursor:pointer;white-space:nowrap}
-select{background:var(--panel)}
+select,input[type=search]{background:var(--panel)}
+input[type=search]{font:inherit;font-size:14px;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 11px;width:220px}
+input[type=search]::placeholder{color:var(--dim)}
 button:hover{background:#ffffff14}
 button:focus-visible,select:focus-visible,input:focus-visible,.pic:focus-visible{outline:2px solid #fff;outline-offset:2px}
 button.main{background:var(--text);color:#17181a;border-color:var(--text);font-weight:600}
@@ -15,7 +18,8 @@ header{position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px
 .row+.row{margin-top:10px}
 .push{margin-left:auto}
 #progress{font-weight:600}#totals{color:var(--dim);font-variant-numeric:tabular-nums}
-#note:not(:empty){margin-top:8px}
+#note:not(:empty),#lost{margin-top:8px}
+#showlost{border-color:var(--drop);color:var(--drop)}
 #bar{height:3px;background:var(--line);margin:10px -20px -12px}#bar i{display:block;height:100%;background:var(--keep);width:0}
 .tabs{display:flex}.tabs button{border-radius:0;margin-left:-1px}.tabs button:first-child{border-radius:6px 0 0 6px;margin:0}.tabs button:last-child{border-radius:0 6px 6px 0}
 .tabs button[aria-pressed=true]{background:#ffffff24;font-weight:600}
@@ -50,43 +54,59 @@ button.hint{border-color:var(--keep);color:var(--keep)}
 .group h3{font-size:15px;margin:0}.group .row .dim{flex:1 1 auto;min-width:0}.group .row.acts{margin:0 0 0 auto;gap:8px}
 .group .cards{align-items:stretch}.card{display:flex;flex-direction:column}.card .choice{margin-top:auto}
 .empty{padding:60px 0;text-align:center;color:var(--dim)}
-#view{position:fixed;inset:0;z-index:5;background:#0c0d0e;display:grid;grid-template-rows:auto 1fr auto}
+#view{position:fixed;inset:0;z-index:5;background:#0c0d0e;display:grid;grid-template-columns:minmax(0,1fr) 300px}
 #view[hidden]{display:none}
-#view>.row{padding:10px 16px;background:var(--panel);margin:0}
 #stage{position:relative;overflow:hidden;touch-action:none;cursor:zoom-in;min-height:0}
 #stage.zoomed{cursor:grab}#stage.drag{cursor:grabbing}
 #stage img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none}
 #msg{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000c;padding:5px 12px;border-radius:6px;font-size:14px;pointer-events:none}
 #msg:empty{display:none}
-#foot{background:var(--panel);padding:12px 16px;display:grid;grid-template-columns:1fr auto;gap:10px 24px;align-items:center}
-#foot .why{margin:0;font-size:15px;max-width:75ch}
-#foot .choice{grid-template-columns:130px 130px auto;align-items:center}#foot .choice label,#foot .choice .noraw{grid-column:auto;min-width:140px}
-#strip{display:flex;gap:8px;align-items:center;overflow-x:auto;padding:3px}
-#strip:empty{display:none}
-#strip button{padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;height:64px;flex:none;background:#0c0d0e}
-#strip button.cur{border-color:#fff}#strip img{height:60px;display:block}#strip .reject img{opacity:.25}
-#zoomv{min-width:4.5em;text-align:center;font-variant-numeric:tabular-nums}
-@media(max-width:800px){#foot{grid-template-columns:1fr}#foot .choice{min-width:0}.push{margin-left:0}}
+#side{background:var(--panel);border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:18px;overflow-y:auto}
+#side .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#side h3{font-size:14px;font-weight:600;margin:0 0 8px}
+#vname{display:block;font-size:16px}
+.stack{display:grid;gap:8px}
+.stack button{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:8px 14px;font-size:15px;text-align:left}
+.stack kbd{font:inherit;font-size:13px;color:var(--dim)}
+#vchoice small{font-size:13px;color:var(--dim);margin-left:auto}
+#vchoice button[aria-pressed=true]{color:#17181a;background:var(--keep);border-color:var(--keep);font-weight:600}
+#vchoice .reject[aria-pressed=true]{background:var(--drop);border-color:var(--drop)}
+#vchoice button[aria-pressed=true] :is(kbd,small){color:#17181a}
+#last{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:34px;margin-top:8px;font-size:14px;color:var(--dim)}
+#side .why{margin:0;font-size:15px;color:var(--text)}#side .why .note{margin-top:6px}
+#strip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+#strip button{padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;aspect-ratio:1;background:#0c0d0e;position:relative}
+#strip button.cur{border-color:#fff}#strip img{width:100%;height:100%;object-fit:contain;display:block}#strip .reject img{opacity:.3}
+#strip i{position:absolute;right:3px;bottom:3px;font:600 12px/18px system-ui;width:18px;border-radius:9px;color:#17181a;background:var(--keep)}#strip .reject i{background:var(--drop)}#strip i:empty{display:none}
+#zoom{margin-top:auto;display:flex;gap:8px;align-items:center}
+.nav{position:absolute;z-index:2;top:50%;transform:translateY(-50%);width:44px;height:64px;padding:0;font-size:26px;background:#0009;border-color:#fff3}
+.nav:hover{background:#000c}.nav:disabled{visibility:hidden}#prev{left:12px}#next{right:12px}
+#zoomv{flex:1;font-variant-numeric:tabular-nums}
+@media(max-width:800px){.push{margin-left:0}#view{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}#side{max-height:50vh;border:0}}
 </style>
 <header>
  <div class="row"><span id="progress"></span><span id="totals"></span>
   <button id="undo" class="push" disabled>Undo</button><button id="load">Load decisions</button><input id="file" type="file" accept=".csv" hidden><button id="save" class="main">Save decisions</button></div>
  <div class="row"><div class="tabs" id="tabs"></div>
-  <label class="dim">Reason <select id="reason"><option value="">All reasons</option><option value="similar">Similar shots</option><option value="soft">May be out of focus</option><option value="exposure">Too dark or bright</option><option value="clip">Short or black video</option><option value="suggested">Suggested to reject</option></select></label>
+  <label class="dim">Reason <select id="reason"><option value="">All reasons</option><option value="similar">Similar shots</option><option value="soft">May be out of focus</option><option value="exposure">Too dark or bright</option><option value="clip">Short or black video</option><option value="suggested">Suggested to reject</option><option value="lost">Every similar shot rejected</option></select></label>
   <label><input type="checkbox" id="hide"> Hide decided</label>
+  <input type="search" id="find" placeholder="Find 4487 or 4604-4606" aria-label="Find photos by number, range or comment">
   <label class="dim row">Size <input id="size" type="range" min="220" max="620" value="260"></label>
   <span class="dim">Tick the RAW only for photos you may want to edit. Photos you leave alone are kept as JPEG only. Save the list of your choices in the same folder as this page: nothing is copied, moved or deleted.</span></div>
+ <div id="lost" hidden><button id="showlost"></button> <span class="dim">Check that this is what you want.</span></div>
  <div id="note" role="status"></div>
  <div id="bar"><i></i></div>
 </header>
 <main></main>
 <div id="view" role="dialog" aria-label="Photo viewer" hidden>
- <div class="row"><button id="close">Close</button><b id="vname"></b><span class="dim" id="vpos"></span>
-  <span class="dim push">Click to zoom, drag to move. Keys: ← → photo, 1 keep, 2 keep with RAW, 3 reject, U undo</span>
-  <span class="row"><button id="zout" aria-label="Zoom out">−</button><span id="zoomv"></span><button id="zin" aria-label="Zoom in">+</button><button id="fit">Fit</button></span></div>
- <div id="stage"><img alt=""><span id="msg"></span></div>
- <div id="foot"><p class="why" id="vwhy"></p><div class="choice" id="vchoice"></div>
-  <div id="strip"></div><div class="row"><button id="use" class="hint">Use suggestion</button><button id="only">Keep only this one</button><button id="none">Reject all</button><label class="dim"><input type="checkbox" id="auto" checked> Go to next after choosing</label></div></div>
+ <div id="stage"><img alt=""><span id="msg"></span><button class="nav" id="prev" aria-label="Previous photo">‹</button><button class="nav" id="next" aria-label="Next photo">›</button></div>
+ <div id="side">
+  <div class="top"><div><b id="vname"></b><span class="dim" id="vpos"></span></div><button id="close" title="Esc">Close</button></div>
+  <div><h3>This photo</h3><div class="stack" id="vchoice"></div><div id="last" role="status"></div></div>
+  <p class="why" id="vwhy"></p>
+  <div id="tools"><h3 id="many"></h3><div id="strip"></div><div class="stack"><button id="use" class="hint">Use suggestion</button><button id="only">Keep only this one</button></div></div>
+  <div id="zoom"><button id="zout" aria-label="Zoom out">−</button><button id="zoomv" title="Click the photo to zoom, drag to move">Fit</button><button id="zin" aria-label="Zoom in">+</button></div>
+ </div>
 </div>
 <script>
 const DATA = __DATA__, KEY = 'cull:' + __KEY__, OLDKEY = 'cull:' + __OLDKEY__;
@@ -117,14 +137,14 @@ function choose(pairs) {
 function takeBack() {
   const last = undo.pop(); if (!last) return;
   for (const [p, v] of last) if (v) ch[p.path] = v; else delete ch[p.path];
-  paint(); if (cur && last.length === 1) open(last[0][0]);
+  paint(); if (cur) { open(last.at || (last.length === 1 ? last[0][0] : cur)); say('Undone') }
 }
 const long = s => s < 60 ? Math.round(s) + ' s' : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
 const EQUAL = 'About equally sharp, so pick the one you like.';
 const even = g => g.items.length > 1 && !g.items.some(p => p.why.includes('Measures'));
 function why(p, full) { // on a card, the group's heading already says that the shots are similar
-  const out = [], g = p.group, tags = p.tags.filter(t => t !== 'similar').map(t => LABEL[t]);
-  if (full && g.items.length > 1) out.push(el('b', {textContent: `Similar shots, ${g.items.indexOf(p) + 1} of ${g.items.length}. `}), even(g) ? EQUAL + ' ' : '');
+  const out = [], g = p.group, tags = p.tags.filter(t => t !== 'similar' && !(full && (t === 'pick' || t === 'suggested'))).map(t => LABEL[t]);
+  if (full && even(g)) out.push(EQUAL + ' ');
   if (tags.length) out.push(el('b', {textContent: tags.join(', ') + '. '}));
   out.push(p.why);
   if (p.comment) out.push(el('span', {className: 'note', textContent: 'Claude: ' + p.comment}));
@@ -142,6 +162,19 @@ function mark(p, box) {
   if (p.raw) last.firstElementChild.checked = v === 'raw';
   box.classList.toggle('rejected', v === 'reject');
 }
+function bigChoices(p) { // full view: one press per outcome; every button keeps its place
+  const hint = p.tags.includes('pick') ? 'jpeg' : p.tags.includes('suggested') ? 'reject' : '';
+  $('vchoice').replaceChildren(...CH.map(([v, t], i) => el('button', {className: v, disabled: v === 'raw' && !p.raw, onclick: () => decide(v)},
+    v === 'raw' && !p.raw ? 'No RAW' : t, ...(v === hint ? [el('small', {textContent: 'suggested'})] : []), el('kbd', {textContent: i + 1}))));
+}
+const say = (text, back) => $('last').replaceChildren(el('span', {textContent: text}), ...(back ? [el('button', {textContent: 'Undo', title: 'U', onclick: takeBack})] : []));
+function decide(v) {
+  const p = cur; if (v === 'raw' && !p.raw) return;
+  choose([[p, v]]); undo[undo.length - 1].at = p;
+  say(`${p.name.replace(/\.\w+$/, '')} ${v === 'reject' ? 'rejected' : v === 'raw' ? 'kept with RAW' : 'kept'}`, true);
+  go(shown[shown.indexOf(p) + 1]);
+}
+function go(p) { if (p) open(p); else $('last').firstElementChild.textContent += '. That was the last one.' }
 function paint() {
   try { localStorage.setItem(KEY + ':2', JSON.stringify(ch)) } catch (e) {}
   let saved = 0; const n = {raw: 0, jpeg: 0, reject: 0};
@@ -151,10 +184,11 @@ function paint() {
   $('progress').textContent = `${done} of ${short.length} checked` + (rest ? `, ${rest} others not looked at` : done === short.length ? ', nothing left' : '');
   $('totals').textContent = `${n.reject} rejected, ${n.raw} kept with RAW. ${(saved / 1e9).toFixed(1)} GB left out`;
   $('bar').firstElementChild.style.width = 100 * done / (short.length || 1) + '%';
+  const gone = DATA.filter(lost).length; $('lost').hidden = !gone; $('showlost').textContent = gone === 1 ? '1 group has every shot rejected' : `${gone} groups have every shot rejected`;
   $('undo').disabled = !undo.length;
-  for (const b of $('tabs').children) { b.setAttribute('aria-pressed', b.dataset.k === tab); b.textContent = `${TABS[b.dataset.k][0]} ${all.filter(p => fits(b.dataset.k, p)).length}` }
+  for (const b of $('tabs').children) { b.setAttribute('aria-pressed', b.dataset.k === tab && !$('find').value.trim()); b.textContent = `${TABS[b.dataset.k][0]} ${all.filter(p => fits(b.dataset.k, p)).length}` }
   for (const [p, c] of cards) { c.className = 'card ' + get(p) + (p.tags.includes('pick') ? ' pick' : ''); mark(p, c.lastElementChild) }
-  if (cur) { mark(cur, $('vchoice')); [...$('strip').children].forEach((b, i) => b.className = get(cur.group.items[i]) + (cur.group.items[i] === cur ? ' cur' : '')) }
+  if (cur) { for (const b of $('vchoice').children) b.setAttribute('aria-pressed', ch[cur.path] === b.className.split(' ')[0]); [...$('strip').children].forEach((b, i) => b.className = get(cur.group.items[i]) + (cur.group.items[i] === cur ? ' cur' : '')); [...$('strip').children].forEach((b, i) => { const q = cur.group.items[i]; b.lastChild.textContent = !ch[q.path] ? '' : ch[q.path] === 'reject' ? '✕' : '✓' }) }
 }
 const onlyThis = p => choose(p.group.items.map(q => [q, q === p ? get(p) === 'reject' ? def(p) : get(p) : 'reject']));
 const keepAll = g => choose(g.items.map(p => [p, get(p) === 'reject' ? def(p) : get(p)]));
@@ -162,14 +196,25 @@ const keepAll = g => choose(g.items.map(p => [p, get(p) === 'reject' ? def(p) : 
 const picked = p => p.tags.includes('pick');
 const hinted = g => g.items.length > 1 && g.items.some(picked);
 const hintText = g => { const n = g.items.filter(picked).length, m = g.items.length - n; return m ? `Keep best ${n > 1 ? n : ''}`.trim() + `, reject ${m}` : 'Keep all as suggested' };
-const follow = g => choose(g.items.map(p => [p, picked(p) ? get(p) === 'reject' ? def(p) : get(p) : 'reject']));
+const follow = g => hinted(g) && choose(g.items.map(p => [p, picked(p) ? get(p) === 'reject' ? def(p) : get(p) : 'reject']));
 const rejectAll = g => choose(g.items.map(p => [p, 'reject']));
+// search looks through everything, whatever the tab and filters: numbers, ranges (4604-4606) or words from a comment
+function finder(text) {
+  const parts = text.toLowerCase().split(',').map(t => t.trim()).filter(Boolean);
+  if (!parts.length) return null;
+  return p => parts.some(t => {
+    const r = t.match(/^(\d+)\s*[-–]\s*(\d+)$/), num = +(p.name.match(/(\d+)\.\w+$/) || [])[1];
+    return r ? num >= +r[1] && num <= +r[2] : p.name.toLowerCase().includes(t) || !/^\d+$/.test(t) && p.comment.toLowerCase().includes(t);
+  });
+}
+const lost = g => g.items.length > 1 && g.items.every(p => ch[p.path] === 'reject');
+$('showlost').onclick = () => { $('find').value = ''; tab = 'all'; $('reason').value = 'lost'; render(); scrollTo(0, 0) };
 function render() {
-  const main = document.querySelector('main'), r = $('reason').value; main.replaceChildren(); cards = new Map(); shown = [];
+  const main = document.querySelector('main'), r = $('reason').value, hit = finder($('find').value); main.replaceChildren(); cards = new Map(); shown = [];
   let day, box, mine;
   for (const g of DATA) {
     // one matching photo brings its whole group, so there is something to compare it with
-    if (!g.items.some(p => fits(tab, p) && (!r || p.tags.includes(r)))) continue;
+    if (hit ? !g.items.some(hit) : r === 'lost' ? !lost(g) : !g.items.some(p => fits(tab, p) && (!r || p.tags.includes(r)))) continue;
     if (g.day !== day) {
       day = g.day; const list = mine = []; box = el('div', {className: 'groups'});
       const date = new Date(day + 'T12:00').toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
@@ -186,7 +231,7 @@ function render() {
       el('span', {className: 'row acts'}, ...(hinted(g) ? [el('button', {className: 'hint', textContent: hintText(g), onclick: () => follow(g)})] : []), el('button', {textContent: 'Compare', onclick: () => open(g.items[0])}), el('button', {textContent: 'Keep all', onclick: () => keepAll(g)}), el('button', {textContent: 'Reject all', onclick: () => rejectAll(g)}))), inner));
     else box.append(inner);
   }
-  if (!shown.length) main.append(el('p', {className: 'empty', textContent: hiding() ? 'Everything here is decided. Untick Hide decided to see it again.' : 'No photos match this view.'}));
+  if (!shown.length) main.append(el('p', {className: 'empty', textContent: hit ? 'No photo matches your search.' : hiding() ? 'Everything here is decided. Untick Hide decided to see it again.' : 'No photos match this view.'}));
   paint();
 }
 
@@ -201,7 +246,7 @@ function place() { // cx, cy: the point of the photo (0 to 1) at the middle of t
   img.style.width = fw + 'px'; img.style.height = fh + 'px';
   img.style.transform = `translate(${W / 2 - cx * fw * k}px,${H / 2 - cy * fh * k}px) scale(${k})`;
   stage.classList.toggle('zoomed', k > 1.01);
-  $('zoomv').textContent = k <= 1.01 ? 'Fit' : Math.round(100 * fw * k * devicePixelRatio / cur.w) + '%';
+  $('zoomv').textContent = k <= 1.01 ? 'Zoom: fit' : 'Zoom: ' + Math.round(100 * fw * k * devicePixelRatio / cur.w) + '%';
 }
 function zoomTo(nk, ex, ey) { // keep the point under the pointer where it is
   const b = stage.getBoundingClientRect(), dx = ex === undefined ? 0 : ex - b.left - b.width / 2, dy = ey === undefined ? 0 : ey - b.top - b.height / 2;
@@ -211,7 +256,7 @@ function zoomTo(nk, ex, ey) { // keep the point under the pointer where it is
 const toggle = (x, y) => zoomTo(k > 1.01 ? 1 : fullK(), x, y);
 function open(p) {
   const same = cur && cur.group === p.group; // keep the zoom while flipping through similar shots
-  if (!cur) { back = document.activeElement; $('view').hidden = false; document.body.style.overflow = 'hidden' }
+  if (!cur) { $('last').replaceChildren(); back = document.activeElement; $('view').hidden = false; document.body.style.overflow = 'hidden' }
   cur = p; if (!same) { k = 1; cx = cy = .5 }
   stage.querySelector('video')?.remove(); img.hidden = false;
   img.src = p.preview; $('msg').textContent = 'Loading full size…';
@@ -222,11 +267,12 @@ function open(p) {
   } else {
   const big = new Image(); big.onload = () => { if (cur === p) { img.src = p.full; $('msg').textContent = '' } };
   big.onerror = () => { if (cur === p) $('msg').textContent = 'Preview only. Connect the card to see full detail.' }; big.src = p.full; }
-  $('vname').textContent = p.name; $('vpos').textContent = `${p.time}, photo ${shown.indexOf(p) + 1} of ${shown.length}`;
+  $('vname').textContent = p.name; $('vpos').textContent = `${shown.indexOf(p) + 1} of ${shown.length}, ${p.time}`;
   $('vwhy').replaceChildren(...(p.tags.length || p.comment ? why(p, true) : ['Nothing flagged.']));
-  choices(p, $('vchoice'), () => $('auto').checked && step(1));
-  const many = p.group.items.length > 1; $('only').hidden = $('none').hidden = !many; $('use').hidden = !hinted(p.group); $('use').textContent = hintText(p.group);
-  $('strip').replaceChildren(...(many ? p.group.items.map(q => el('button', {onclick: () => open(q)}, el('img', {src: q.preview, alt: q.name}))) : []));
+  bigChoices(p);
+  const many = p.group.items.length > 1; $('tools').hidden = !many; $('many').textContent = `${p.group.items.length} similar shots`; $('use').hidden = !hinted(p.group); $('use').textContent = hintText(p.group);
+  $('strip').replaceChildren(...(many ? p.group.items.map(q => el('button', {onclick: () => open(q)}, el('img', {src: q.preview, alt: q.name}), el('i'))) : []));
+  $('prev').disabled = !shown[shown.indexOf(p) - 1]; $('next').disabled = !shown[shown.indexOf(p) + 1];
   place(); paint();
   const next = shown[shown.indexOf(p) + 1]; if (next && !next.video) new Image().src = next.full;
 }
@@ -250,24 +296,26 @@ stage.addEventListener('wheel', e => { // pinch zooms; two-finger scroll moves o
 let g0; stage.addEventListener('gesturestart', e => { e.preventDefault(); g0 = k }); // Safari pinch
 stage.addEventListener('gesturechange', e => { e.preventDefault(); zoomTo(g0 * e.scale, e.clientX, e.clientY) });
 addEventListener('resize', () => cur && place());
-$('zin').onclick = () => zoomTo(k * 1.5); $('zout').onclick = () => zoomTo(k / 1.5); $('fit').onclick = () => zoomTo(1);
+$('zin').onclick = () => zoomTo(k * 1.5); $('zout').onclick = () => zoomTo(k / 1.5); $('zoomv').onclick = () => toggle();
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+for (const b of document.querySelectorAll('.nav')) for (const t of ['onpointerdown', 'onpointerup']) b[t] = e => e.stopPropagation(); // not a click on the photo
 $('close').onclick = shut; $('undo').onclick = takeBack;
-const leave = act => () => { // act on the whole group, then go to the photo after it
-  const items = cur.group.items; act();
-  if ($('auto').checked) { const p = shown[shown.indexOf(items[items.length - 1]) + 1]; if (p) open(p) }
+const leave = (act, text) => () => { // act on the whole group, then go to the photo after it
+  const at = cur, items = cur.group.items; act(); undo[undo.length - 1].at = at; say(text(), true); go(shown[shown.indexOf(items[items.length - 1]) + 1]);
 };
-$('use').onclick = leave(() => follow(cur.group)); $('only').onclick = leave(() => onlyThis(cur)); $('none').onclick = leave(() => rejectAll(cur.group));
+const tally = () => { const n = cur.group.items.filter(p => get(p) === 'reject').length; return `Kept ${cur.group.items.length - n}, rejected ${n}` };
+$('use').onclick = () => hinted(cur.group) && leave(() => follow(cur.group), tally)(); $('only').onclick = leave(() => onlyThis(cur), tally);
 addEventListener('keydown', e => {
-  if (e.metaKey || e.ctrlKey || e.altKey || /SELECT/.test(e.target.tagName)) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || /SELECT/.test(e.target.tagName) || e.target.type === 'search') return;
   const key = e.key.toLowerCase();
   if (key === 'u') return takeBack();
   if (!cur) return;
   if (key === 'tab') { const f = [...$('view').querySelectorAll('button,input')].filter(b => b.offsetParent && !b.disabled), i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus() } return }
   const act = {escape: shut, arrowright: () => step(1), arrowleft: () => step(-1), z: () => toggle(), '+': () => zoomTo(k * 1.5), '=': () => zoomTo(k * 1.5), '-': () => zoomTo(k / 1.5)}[key];
   if (act) { e.preventDefault(); act() }
-  else if (CH[key - 1]) { choose([[cur, CH[key - 1][0]]]); if ($('auto').checked) step(1) }
+  else if (CH[key - 1]) decide(CH[key - 1][0]);
 });
-for (const t in TABS) if (t !== 'video' || all.some(TABS.video[1])) $('tabs').append(el('button', {onclick: () => { tab = t; render(); scrollTo(0, 0) }})), $('tabs').lastChild.dataset.k = t;
+for (const t in TABS) if (t !== 'video' || all.some(TABS.video[1])) $('tabs').append(el('button', {onclick: () => { $('find').value = ''; tab = t; render(); scrollTo(0, 0) }})), $('tabs').lastChild.dataset.k = t;
 $('load').onclick = () => $('file').click();
 $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -279,7 +327,8 @@ $('file').onchange = async e => {
   if (mine.length) choose(mine.map(r => [by.get(r[a]), r[c]]));
   $('note').textContent = `Loaded ${mine.length} choices.` + (made.length > mine.length ? ` ${made.length - mine.length} were for photos not on this page.` : '');
 };
-$('reason').onchange = render;
+$('reason').onchange = () => { $('find').value = ''; render() };
+$('find').oninput = render;
 try { $('hide').checked = localStorage.getItem(KEY + ':hide') === '1' } catch (e) {}
 $('hide').onchange = () => { try { localStorage.setItem(KEY + ':hide', $('hide').checked ? '1' : '') } catch (e) {} render(); scrollTo(0, 0) }; $('size').oninput = e => document.documentElement.style.setProperty('--size', e.target.value + 'px');
 let file = null; // where to save, remembered until the page is closed

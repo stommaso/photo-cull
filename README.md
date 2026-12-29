@@ -91,7 +91,7 @@ The review folder holds previews of your photos. `.gitignore` excludes its usual
 ## Limits
 
 - Flags are hints, not verdicts. Film grain, shallow depth of field and deliberately dark or bright shots can fool the blur check, and slight blur can slip through.
-- Photos are grouped by layout, within 90 seconds of each other. A retake from another angle may be missed.
+- Photos taken within 90 seconds of each other are grouped by layout and matching details. A retake from another angle or in another orientation may be missed.
 - It scans JPEG photos and MOV, MP4 and M4V videos. RAWs are not scored: they follow the decision on their JPEG. The RAW can sit next to the JPEG or in a `raw` subfolder.
 - Tested with Fujifilm files. Other common RAW extensions are recognised but untested.
 
