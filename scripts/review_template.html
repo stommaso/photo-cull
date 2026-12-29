@@ -185,6 +185,7 @@ function decide(v) {
   go(shown[shown.indexOf(p) + 1]);
 }
 function go(p) { if (p) open(p); else $('last').firstElementChild.textContent += '. That was the last one.' }
+const size = b => b < 1e9 ? Math.round(b / 1e6) + ' MB' : (b / 1e9).toFixed(1) + ' GB';
 const unseen = n => n === 1 ? '1 more was' : `${n} more were`, lookAt = n => n === 1 ? 'Look at the last one' : `Look at the other ${n}`;
 function paint() {
   try { localStorage.setItem(KEY + ':2', JSON.stringify(ch)) } catch (e) {}
@@ -194,7 +195,8 @@ function paint() {
   const rest = all.filter(p => !p.tags.length && !ch[p.path]).length;
   const left = short.length - done;
   $('progress').textContent = left ? `${done} of ${short.length} checked` : `All ${short.length} checked` + (rest ? `. ${unseen(rest)} not flagged and not looked at yet: kept as JPEG only unless you choose.` : ', nothing left.');
-  $('totals').textContent = `${n.reject} rejected, ${n.raw} kept with RAW, ${(saved / 1e9).toFixed(1)} GB left out`;
+  const kept = all.filter(p => ch[p.path] && ch[p.path] !== 'reject').length, total = all.reduce((t, p) => t + p.jpg + p.rawsize, 0);
+  $('totals').textContent = `${kept} kept${n.raw ? ` (${n.raw} with RAW)` : ''}, ${n.reject} rejected. Keeping ${size(total - saved)} of ${size(total)}`;
   $('bar').firstElementChild.style.width = 100 * done / (short.length || 1) + '%';
   // one main button at a time: what is left to check, then the rest, then saving
   const same = JSON.stringify(ch) === savedAs;
