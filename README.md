@@ -12,7 +12,37 @@ It's a Claude skill that works on an SD card, a synced Google Drive folder or an
 4. **Saves `decisions.csv`**, the list of your choices.
 5. **Sets rejects aside** in a `_to_delete` folder, after showing you the plan. It never deletes anything.
 
-RAW files are off by default: tick **Keep the RAW too** for the photos you may want to edit.
+RAW files are left out by default: choose **Keep with RAW** for the photos you may want to edit.
+
+## Examples
+
+The pictures below are illustrations made for this page, not real photos.
+
+**Overview.** Similar shots sit together, with one short reason under each photo. Here the scan found that `1201` is blurry and `1202` too soft compared with `1200`, and Claude added the comments and picked the best.
+
+![Overview with groups of similar photos, a suggested best shot and the photos already rejected](docs/overview.jpg)
+
+**Full view.** One press per photo, then on to the next. The zoom stays in place between similar shots, so you can compare the same detail.
+
+![Full view of one photo with Keep, Keep with RAW and Reject buttons and the similar shots beside it](docs/full-view.jpg)
+
+**What you can ask Claude**
+
+- "Review the photos on my SD card before I back them up."
+- "Check only the photos from 2 to 5 April, and suggest the best of each group."
+- "Clean up the duplicates in this Drive folder. Don't look at the pictures, just group them."
+- "I saved my decisions. Show me what would be set aside."
+
+**What you get.** `decisions.csv` has one line per photo:
+
+```csv
+"file","raw_pair","choice","decided"
+"DSCF1200.JPG","DSCF1200.RAF","jpeg","yes"
+"DSCF1201.JPG","DSCF1201.RAF","reject","yes"
+"DSCF1205.JPG","DSCF1205.RAF","raw","yes"
+```
+
+`jpeg` keeps the photo without its RAW, `raw` keeps both and `reject` keeps neither. `decided` is `no` for photos you left alone.
 
 ## Requirements
 
@@ -67,13 +97,15 @@ python3 scripts/set_aside.py "$REVIEW/decisions.csv" --source "$SOURCE" --raw-to
 
 ### Review page shortcuts
 
+They work in full view, and in the overview on the selected photo (zoom is only in full view).
+
 | Key | Action |
 |---|---|
 | `←` `→` | Previous or next photo |
 | `1` `2` `3` | Keep, keep with RAW, reject |
 | `Z`, `+`, `-` | Zoom |
 | `U` | Undo |
-| `Esc` | Close the viewer |
+| `Esc` | Close full view |
 
 ## Safety
 
@@ -104,6 +136,7 @@ The review folder holds previews of your photos. `.gitignore` excludes its usual
 | `scripts/review_page.py` | Builds the review page |
 | `scripts/review_template.html` | The page itself |
 | `scripts/set_aside.py` | Moves rejects to `_to_delete` |
+| `docs/` | Screenshots for this README |
 
 ## Licence
 
