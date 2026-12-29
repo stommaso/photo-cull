@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Photo review</title>
+<style>
+:root{--bg:#191a1c;--panel:#232528;--line:#3a3d42;--text:#eceded;--dim:#a6abb2;--keep:#5fbf8a;--jpeg:#e3b04b;--drop:#ee7b6c;--size:260px}
+*{box-sizing:border-box}
+body{font:15px/1.45 system-ui,sans-serif;margin:0;background:var(--bg);color:var(--text)}
+button,select{font:inherit;font-size:14px;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px 11px;cursor:pointer;white-space:nowrap}
+select{background:var(--panel)}
+button:hover{background:#ffffff14}
+button:focus-visible,select:focus-visible,input:focus-visible,.pic:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button.main{background:var(--text);color:#17181a;border-color:var(--text);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+header{position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px solid var(--line);padding:12px 20px}
+.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.row+.row{margin-top:10px}
+.push{margin-left:auto}
+#progress{font-weight:600}#totals{color:var(--dim);font-variant-numeric:tabular-nums}
+#note:not(:empty){margin-top:8px}
+#bar{height:3px;background:var(--line);margin:10px -20px -12px}#bar i{display:block;height:100%;background:var(--keep);width:0}
+.tabs{display:flex}.tabs button{border-radius:0;margin-left:-1px}.tabs button:first-child{border-radius:6px 0 0 6px;margin:0}.tabs button:last-child{border-radius:0 6px 6px 0}
+.tabs button[aria-pressed=true]{background:#ffffff24;font-weight:600}
+main{padding:0 20px 80px}
+section{margin-top:28px}
+h2{font-size:19px;margin:0}
+.dim{color:var(--dim);font-size:14px}
+.groups{display:flex;flex-wrap:wrap;gap:20px 18px;margin-top:14px;align-items:flex-start}
+.group{border:1px solid var(--line);border-radius:10px;padding:12px;max-width:100%}
+.group .row{margin-bottom:10px}
+.cards{display:flex;flex-wrap:wrap;gap:16px}
+.card{width:var(--size)}
+.pic{display:block;width:100%;aspect-ratio:3/2;padding:0;border:0;border-radius:6px;background:#0c0d0e;position:relative;overflow:hidden;cursor:zoom-in}
+.pic:hover{background:#0c0d0e}.pic img{width:100%;height:100%;object-fit:contain;display:block}
+.card.reject .pic img{opacity:.25}
+.card.reject .pic::after{content:"Rejected";position:absolute;inset:0;display:grid;place-content:center;font-weight:600;color:var(--drop)}
+.name{display:flex;justify-content:space-between;margin:7px 0 2px;font-size:14px}
+.why{font-size:14px;margin:0 0 9px;color:var(--dim)}
+.why b{color:var(--text);font-weight:600}
+.why .note{color:var(--text);display:block}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.choice button{min-width:0;padding:7px 6px}
+.choice .keep[aria-pressed=true]{background:var(--keep);border-color:var(--keep);color:#17181a;font-weight:600}
+.choice .drop[aria-pressed=true]{background:var(--drop);border-color:var(--drop);color:#17181a;font-weight:600}
+.choice label,.choice .noraw{grid-column:1/-1;font-size:14px;color:var(--dim);min-height:22px}
+.choice label{cursor:pointer;color:var(--text)}.choice input{accent-color:var(--keep);margin:0 6px 0 1px;vertical-align:-1px}
+.choice.rejected label{visibility:hidden}
+button.hint{border-color:var(--keep);color:var(--keep)}
+.card.pick .pic{box-shadow:0 0 0 2px var(--keep)}
+.play::before{content:'';position:absolute;z-index:1;left:50%;top:50%;transform:translate(-40%,-50%);border:18px solid transparent;border-left:28px solid #fffd;border-right:0;filter:drop-shadow(0 0 5px #000)}
+#stage video{position:absolute;inset:0;width:100%;height:100%}
+.group h3{font-size:15px;margin:0}.group .row .dim{flex:1 1 auto;min-width:0}.group .row.acts{margin:0 0 0 auto;gap:8px}
+.group .cards{align-items:stretch}.card{display:flex;flex-direction:column}.card .choice{margin-top:auto}
+.empty{padding:60px 0;text-align:center;color:var(--dim)}
+#view{position:fixed;inset:0;z-index:5;background:#0c0d0e;display:grid;grid-template-rows:auto 1fr auto}
+#view[hidden]{display:none}
+#view>.row{padding:10px 16px;background:var(--panel);margin:0}
+#stage{position:relative;overflow:hidden;touch-action:none;cursor:zoom-in;min-height:0}
+#stage.zoomed{cursor:grab}#stage.drag{cursor:grabbing}
+#stage img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none}
+#msg{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000c;padding:5px 12px;border-radius:6px;font-size:14px;pointer-events:none}
+#msg:empty{display:none}
+#foot{background:var(--panel);padding:12px 16px;display:grid;grid-template-columns:1fr auto;gap:10px 24px;align-items:center}
+#foot .why{margin:0;font-size:15px;max-width:75ch}
+#foot .choice{grid-template-columns:130px 130px auto;align-items:center}#foot .choice label,#foot .choice .noraw{grid-column:auto;min-width:140px}
+#strip{display:flex;gap:8px;align-items:center;overflow-x:auto;padding:3px}
+#strip:empty{display:none}
+#strip button{padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;height:64px;flex:none;background:#0c0d0e}
+#strip button.cur{border-color:#fff}#strip img{height:60px;display:block}#strip .reject img{opacity:.25}
+#zoomv{min-width:4.5em;text-align:center;font-variant-numeric:tabular-nums}
+@media(max-width:800px){#foot{grid-template-columns:1fr}#foot .choice{min-width:0}.push{margin-left:0}}
+</style>
+<header>
+ <div class="row"><span id="progress"></span><span id="totals"></span>
+  <button id="undo" class="push" disabled>Undo</button><button id="load">Load decisions</button><input id="file" type="file" accept=".csv" hidden><button id="save" class="main">Save decisions</button></div>
+ <div class="row"><div class="tabs" id="tabs"></div>
+  <label class="dim">Reason <select id="reason"><option value="">All reasons</option><option value="similar">Similar shots</option><option value="soft">May be out of focus</option><option value="exposure">Too dark or bright</option><option value="clip">Short or black video</option><option value="suggested">Suggested to reject</option></select></label>
+  <label class="dim row">Size <input id="size" type="range" min="220" max="620" value="260"></label>
+  <span class="dim">Tick the RAW only for photos you may want to edit. Photos you leave alone are kept as JPEG only. Save the list of your choices in the same folder as this page: nothing is copied, moved or deleted.</span></div>
+ <div id="note" role="status"></div>
+ <div id="bar"><i></i></div>
+</header>
+<main></main>
+<div id="view" role="dialog" aria-label="Photo viewer" hidden>
+ <div class="row"><button id="close">Close</button><b id="vname"></b><span class="dim" id="vpos"></span>
+  <span class="dim push">Click to zoom, drag to move. Keys: ← → photo, 1 keep, 2 keep with RAW, 3 reject, U undo</span>
+  <span class="row"><button id="zout" aria-label="Zoom out">−</button><span id="zoomv"></span><button id="zin" aria-label="Zoom in">+</button><button id="fit">Fit</button></span></div>
+ <div id="stage"><img alt=""><span id="msg"></span></div>
+ <div id="foot"><p class="why" id="vwhy"></p><div class="choice" id="vchoice"></div>
+  <div id="strip"></div><div class="row"><button id="use" class="hint">Use suggestion</button><button id="only">Keep only this one</button><button id="none">Reject all</button><label class="dim"><input type="checkbox" id="auto" checked> Go to next after choosing</label></div></div>
+</div>
+<script>
+const DATA = __DATA__, KEY = 'cull:' + __KEY__, OLDKEY = 'cull:' + __OLDKEY__;
+const $ = id => document.getElementById(id), el = (t, props, ...kids) => { const e = Object.assign(document.createElement(t), props); e.append(...kids); return e };
+let ch = {}, moved = 0;
+try {
+  const now = localStorage.getItem(KEY + ':2');
+  ch = JSON.parse(now || localStorage.getItem(KEY) || localStorage.getItem(OLDKEY)) || {};
+  if (!now) for (const k in ch) if (ch[k] === 'raw') { ch[k] = 'jpeg'; moved++ } // RAW used to be ticked by default, so it was not a real choice
+} catch (e) {}
+const all = [], undo = [], CH = [['jpeg', 'Keep'], ['raw', 'Keep with RAW'], ['reject', 'Reject']];
+for (const g of DATA) for (const p of g.items) { p.group = g; all.push(p) }
+const short = all.filter(p => p.tags.length);
+const def = () => 'jpeg', // the RAW is kept only when asked for
+  get = p => ch[p.path] || def(p);
+const TABS = {short: ['Shortlist', p => p.tags.length], todo: ['Undecided', p => p.tags.length && !ch[p.path]], all: ['All', () => true], video: ['Videos', p => p.video], reject: ['Rejected', p => get(p) === 'reject']};
+const LABEL = {similar: 'Similar shots', soft: 'May be out of focus', exposure: 'Exposure', suggested: 'Suggested to reject', pick: 'Suggested to keep', clip: 'Video to check'};
+let tab = short.length ? 'short' : 'all', shown = [], cards = new Map(), cur = null;
+
+function choose(pairs) {
+  undo.push(pairs.map(([p]) => [p, ch[p.path]]));
+  for (const [p, v] of pairs) ch[p.path] = v === 'raw' && !p.raw ? 'jpeg' : v;
+  paint();
+}
+function takeBack() {
+  const last = undo.pop(); if (!last) return;
+  for (const [p, v] of last) if (v) ch[p.path] = v; else delete ch[p.path];
+  paint(); if (cur && last.length === 1) open(last[0][0]);
+}
+const long = s => s < 60 ? Math.round(s) + ' s' : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+const EQUAL = 'About equally sharp, so pick the one you like.';
+const even = g => g.items.length > 1 && !g.items.some(p => p.why.includes('Measures'));
+function why(p, full) { // on a card, the group's heading already says that the shots are similar
+  const out = [], g = p.group, tags = p.tags.filter(t => t !== 'similar').map(t => LABEL[t]);
+  if (full && g.items.length > 1) out.push(el('b', {textContent: `Similar shots, ${g.items.indexOf(p) + 1} of ${g.items.length}. `}), even(g) ? EQUAL + ' ' : '');
+  if (tags.length) out.push(el('b', {textContent: tags.join(', ') + '. '}));
+  out.push(p.why);
+  if (p.comment) out.push(el('span', {className: 'note', textContent: 'Claude: ' + p.comment}));
+  return out;
+}
+function choices(p, box, after) {
+  const pick = v => { choose([[p, v]]); if (after) after() };
+  const raw = el('input', {type: 'checkbox', onchange: () => choose([[p, raw.checked ? 'raw' : 'jpeg']])});
+  box.replaceChildren(el('button', {className: 'keep', textContent: 'Keep', onclick: () => pick(get(p) === 'reject' ? def(p) : get(p))}), el('button', {className: 'drop', textContent: 'Reject', onclick: () => pick('reject')}),
+    p.raw ? el('label', {}, raw, 'Keep the RAW too') : el('span', {className: 'noraw', textContent: p.video ? `Video, ${long(p.secs)}, ${Math.round(p.jpg / 1e6)} MB` : 'No RAW for this photo'}));
+}
+function mark(p, box) {
+  const v = get(p), [keep, drop, last] = box.children;
+  keep.setAttribute('aria-pressed', !!ch[p.path] && v !== 'reject'); drop.setAttribute('aria-pressed', v === 'reject');
+  if (p.raw) last.firstElementChild.checked = v === 'raw';
+  box.classList.toggle('rejected', v === 'reject');
+}
+function paint() {
+  try { localStorage.setItem(KEY + ':2', JSON.stringify(ch)) } catch (e) {}
+  let saved = 0; const n = {raw: 0, jpeg: 0, reject: 0};
+  for (const p of all) { const v = get(p); n[v]++; saved += v === 'reject' ? p.jpg + p.rawsize : v === 'jpeg' ? p.rawsize : 0 }
+  const done = short.filter(p => ch[p.path]).length;
+  $('progress').textContent = `${done} of ${short.length} shortlisted photos decided`;
+  $('totals').textContent = `${n.reject} rejected, ${n.raw} kept with RAW. ${(saved / 1e9).toFixed(1)} GB left out`;
+  $('bar').firstElementChild.style.width = 100 * done / (short.length || 1) + '%';
+  $('undo').disabled = !undo.length;
+  for (const b of $('tabs').children) { b.setAttribute('aria-pressed', b.dataset.k === tab); b.textContent = `${TABS[b.dataset.k][0]} ${all.filter(TABS[b.dataset.k][1]).length}` }
+  for (const [p, c] of cards) { c.className = 'card ' + get(p) + (p.tags.includes('pick') ? ' pick' : ''); mark(p, c.lastElementChild) }
+  if (cur) { mark(cur, $('vchoice')); [...$('strip').children].forEach((b, i) => b.className = get(cur.group.items[i]) + (cur.group.items[i] === cur ? ' cur' : '')) }
+}
+const onlyThis = p => choose(p.group.items.map(q => [q, q === p ? get(p) === 'reject' ? def(p) : get(p) : 'reject']));
+const keepAll = g => choose(g.items.map(p => [p, get(p) === 'reject' ? def(p) : get(p)]));
+// keep the shots Claude picked and reject every other one in the group; the button says how many
+const picked = p => p.tags.includes('pick');
+const hinted = g => g.items.length > 1 && g.items.some(picked);
+const hintText = g => { const n = g.items.filter(picked).length, m = g.items.length - n; return m ? `Keep best ${n > 1 ? n : ''}`.trim() + `, reject ${m}` : 'Keep all as suggested' };
+const follow = g => choose(g.items.map(p => [p, picked(p) ? get(p) === 'reject' ? def(p) : get(p) : 'reject']));
+const rejectAll = g => choose(g.items.map(p => [p, 'reject']));
+function render() {
+  const main = document.querySelector('main'), r = $('reason').value; main.replaceChildren(); cards = new Map(); shown = [];
+  let day, box, mine;
+  for (const g of DATA) {
+    // one matching photo brings its whole group, so there is something to compare it with
+    if (!g.items.some(p => TABS[tab][1](p) && (!r || p.tags.includes(r)))) continue;
+    if (g.day !== day) {
+      day = g.day; const list = mine = []; box = el('div', {className: 'groups'});
+      const date = new Date(day + 'T12:00').toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+      main.append(el('section', {}, el('div', {className: 'row'}, el('h2', {textContent: date}), el('span', {className: 'dim', textContent: 'All shown below:'}),
+        ...CH.slice(0, 2).map(([v, t]) => el('button', {textContent: t, onclick: () => choose(list.filter(p => get(p) !== 'reject').map(p => [p, v]))}))), box));
+    }
+    const inner = el('div', {className: 'cards'});
+    for (const p of g.items) {
+      const pic = el('button', {className: p.video ? 'pic play' : 'pic', onclick: () => open(p)}, el('img', {src: p.preview, loading: 'lazy', alt: 'Open ' + p.name}));
+      const c = el('div', {}, pic, el('div', {className: 'name'}, el('span', {textContent: p.name}), el('span', {className: 'dim', textContent: p.time})), el('p', {className: 'why'}, ...why(p)), el('div', {className: 'choice'}));
+      choices(p, c.lastElementChild); cards.set(p, c); inner.append(c); shown.push(p); mine.push(p);
+    }
+    if (g.items.length > 1) box.append(el('div', {className: 'group'}, el('div', {className: 'row'}, el('h3', {textContent: g.items.length + ' similar shots'}), el('span', {className: 'dim', textContent: even(g) ? 'About equally sharp' : ''}),
+      el('span', {className: 'row acts'}, ...(hinted(g) ? [el('button', {className: 'hint', textContent: hintText(g), onclick: () => follow(g)})] : []), el('button', {textContent: 'Compare', onclick: () => open(g.items[0])}), el('button', {textContent: 'Keep all', onclick: () => keepAll(g)}), el('button', {textContent: 'Reject all', onclick: () => rejectAll(g)}))), inner));
+    else box.append(inner);
+  }
+  if (!shown.length) main.append(el('p', {className: 'empty', textContent: tab === 'todo' ? 'Nothing left to decide here. Press Save decisions when you are ready.' : 'No photos match this view.'}));
+  paint();
+}
+
+/* Viewer. x, y, k place the photo on the stage; k = 1 means it fits. */
+const stage = $('stage'), img = stage.firstElementChild; let k = 1, cx = .5, cy = .5, fw = 1, fh = 1, back = null;
+const maxK = () => Math.max(2, 2 * cur.w / (fw * devicePixelRatio)), fullK = () => Math.max(1.5, cur.w / (fw * devicePixelRatio));
+function place() { // cx, cy: the point of the photo (0 to 1) at the middle of the stage
+  const W = stage.clientWidth, H = stage.clientHeight, s = Math.min(W / cur.w, H / cur.h);
+  fw = cur.w * s; fh = cur.h * s; k = Math.min(Math.max(k, 1), maxK());
+  const lim = (c, size, view) => size <= view ? .5 : Math.min(Math.max(c, view / 2 / size), 1 - view / 2 / size);
+  cx = lim(cx, fw * k, W); cy = lim(cy, fh * k, H);
+  img.style.width = fw + 'px'; img.style.height = fh + 'px';
+  img.style.transform = `translate(${W / 2 - cx * fw * k}px,${H / 2 - cy * fh * k}px) scale(${k})`;
+  stage.classList.toggle('zoomed', k > 1.01);
+  $('zoomv').textContent = k <= 1.01 ? 'Fit' : Math.round(100 * fw * k * devicePixelRatio / cur.w) + '%';
+}
+function zoomTo(nk, ex, ey) { // keep the point under the pointer where it is
+  const b = stage.getBoundingClientRect(), dx = ex === undefined ? 0 : ex - b.left - b.width / 2, dy = ey === undefined ? 0 : ey - b.top - b.height / 2;
+  nk = Math.min(Math.max(nk, 1), maxK());
+  cx += dx / (fw * k) - dx / (fw * nk); cy += dy / (fh * k) - dy / (fh * nk); k = nk; place();
+}
+const toggle = (x, y) => zoomTo(k > 1.01 ? 1 : fullK(), x, y);
+function open(p) {
+  const same = cur && cur.group === p.group; // keep the zoom while flipping through similar shots
+  if (!cur) { back = document.activeElement; $('view').hidden = false; document.body.style.overflow = 'hidden' }
+  cur = p; if (!same) { k = 1; cx = cy = .5 }
+  stage.querySelector('video')?.remove(); img.hidden = false;
+  img.src = p.preview; $('msg').textContent = 'Loading full size…';
+  if (p.video) {
+    const v = el('video', {src: p.full, controls: true, autoplay: true, muted: true, onloadeddata: () => { if (v.videoWidth) img.hidden = true; else v.onerror() }});
+    v.onerror = () => { v.remove(); if (cur === p) $('msg').textContent = 'This browser cannot play the clip here. Still frame only.' };
+    $('msg').textContent = ''; stage.append(v);
+  } else {
+  const big = new Image(); big.onload = () => { if (cur === p) { img.src = p.full; $('msg').textContent = '' } };
+  big.onerror = () => { if (cur === p) $('msg').textContent = 'Preview only. Connect the card to see full detail.' }; big.src = p.full; }
+  $('vname').textContent = p.name; $('vpos').textContent = `${p.time}, photo ${shown.indexOf(p) + 1} of ${shown.length}`;
+  $('vwhy').replaceChildren(...(p.tags.length || p.comment ? why(p, true) : ['Not on the shortlist.']));
+  choices(p, $('vchoice'), () => $('auto').checked && step(1));
+  const many = p.group.items.length > 1; $('only').hidden = $('none').hidden = !many; $('use').hidden = !hinted(p.group); $('use').textContent = hintText(p.group);
+  $('strip').replaceChildren(...(many ? p.group.items.map(q => el('button', {onclick: () => open(q)}, el('img', {src: q.preview, alt: q.name}))) : []));
+  place(); paint();
+  const next = shown[shown.indexOf(p) + 1]; if (next && !next.video) new Image().src = next.full;
+}
+function step(d) { const p = shown[shown.indexOf(cur) + d]; if (p) open(p) }
+function shut() { stage.querySelector('video')?.remove(); const c = cards.get(cur); cur = null; $('view').hidden = true; document.body.style.overflow = ''; if (c) { c.scrollIntoView({block: 'nearest'}); c.firstElementChild.focus() } else if (back) back.focus() }
+
+let drag = null;
+stage.onpointerdown = e => { if (e.button || cur.video) return; drag = {x: e.clientX, y: e.clientY, moved: false}; stage.setPointerCapture(e.pointerId) };
+stage.onpointermove = e => {
+  if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+  drag.moved = true; drag.x = e.clientX; drag.y = e.clientY; stage.classList.add('drag'); cx -= dx / (fw * k); cy -= dy / (fh * k); place();
+};
+stage.onpointerup = e => { if (drag && !drag.moved) toggle(e.clientX, e.clientY); drag = null; stage.classList.remove('drag') };
+stage.onpointercancel = () => { drag = null; stage.classList.remove('drag') };
+stage.addEventListener('wheel', e => { // pinch zooms; two-finger scroll moves once zoomed in
+  e.preventDefault(); if (cur.video) return;
+  if (e.ctrlKey || k <= 1.01) zoomTo(k * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .003)), e.clientX, e.clientY);
+  else { cx += e.deltaX / (fw * k); cy += e.deltaY / (fh * k); place() }
+}, {passive: false});
+let g0; stage.addEventListener('gesturestart', e => { e.preventDefault(); g0 = k }); // Safari pinch
+stage.addEventListener('gesturechange', e => { e.preventDefault(); zoomTo(g0 * e.scale, e.clientX, e.clientY) });
+addEventListener('resize', () => cur && place());
+$('zin').onclick = () => zoomTo(k * 1.5); $('zout').onclick = () => zoomTo(k / 1.5); $('fit').onclick = () => zoomTo(1);
+$('close').onclick = shut; $('undo').onclick = takeBack;
+const leave = act => () => { // act on the whole group, then go to the photo after it
+  const items = cur.group.items; act();
+  if ($('auto').checked) { const p = shown[shown.indexOf(items[items.length - 1]) + 1]; if (p) open(p) }
+};
+$('use').onclick = leave(() => follow(cur.group)); $('only').onclick = leave(() => onlyThis(cur)); $('none').onclick = leave(() => rejectAll(cur.group));
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || /SELECT/.test(e.target.tagName)) return;
+  const key = e.key.toLowerCase();
+  if (key === 'u') return takeBack();
+  if (!cur) return;
+  if (key === 'tab') { const f = [...$('view').querySelectorAll('button,input')].filter(b => b.offsetParent && !b.disabled), i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus() } return }
+  const act = {escape: shut, arrowright: () => step(1), arrowleft: () => step(-1), z: () => toggle(), '+': () => zoomTo(k * 1.5), '=': () => zoomTo(k * 1.5), '-': () => zoomTo(k / 1.5)}[key];
+  if (act) { e.preventDefault(); act() }
+  else if (CH[key - 1]) { choose([[cur, CH[key - 1][0]]]); if ($('auto').checked) step(1) }
+});
+for (const t in TABS) if (t !== 'video' || all.some(TABS.video[1])) $('tabs').append(el('button', {onclick: () => { tab = t; render(); scrollTo(0, 0) }})), $('tabs').lastChild.dataset.k = t;
+$('load').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rows = (await f.text()).replace(/^\ufeff/, '').split(/\r?\n/).map(l => [...l.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map(m => (m[1] ?? m[2]).replace(/""/g, '"')));
+  const by = new Map(all.map(p => [p.path, p])), head = rows.shift() || [], [a, c, d] = ['file', 'choice', 'decided'].map(k => head.indexOf(k));
+  e.target.value = '';
+  if (a < 0 || c < 0 || d < 0) { $('note').textContent = 'That is not a decisions file saved from this page.'; return }
+  const made = rows.filter(r => r[d] === 'yes' && ['raw', 'jpeg', 'reject'].includes(r[c])), mine = made.filter(r => by.has(r[a]));
+  if (mine.length) choose(mine.map(r => [by.get(r[a]), r[c]]));
+  $('note').textContent = `Loaded ${mine.length} choices.` + (made.length > mine.length ? ` ${made.length - mine.length} were for photos not on this page.` : '');
+};
+$('reason').onchange = render; $('size').oninput = e => document.documentElement.style.setProperty('--size', e.target.value + 'px');
+let file = null; // where to save, remembered until the page is closed
+$('save').onclick = async () => {
+  const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+  const text = [['file', 'raw_pair', 'choice', 'decided'], ...all.map(p => [p.path, p.raw, get(p), ch[p.path] ? 'yes' : 'no'])].map(r => r.map(q).join(',')).join('\n');
+  const next = ' No photo was moved. Tell Claude when you are done.';
+  if (window.showSaveFilePicker) {
+    try {
+      file = file || await showSaveFilePicker({suggestedName: 'decisions.csv', id: 'photo-review', startIn: 'pictures', types: [{description: 'Decisions', accept: {'text/csv': ['.csv']}}]});
+      const w = await file.createWritable(); await w.write(text); await w.close();
+      $('note').textContent = `Saved ${file.name} at ${new Date().toLocaleTimeString()}.` + next; return;
+    } catch (e) {
+      if (e.name === 'AbortError') { $('note').textContent = 'Not saved.'; return }
+      file = null; // fall back to a download
+    }
+  }
+  el('a', {href: URL.createObjectURL(new Blob([text], {type: 'text/csv'})), download: 'decisions.csv'}).click();
+  $('note').textContent = 'Saved decisions.csv to your downloads. Move it into the folder of this page.' + next;
+};
+if (moved) $('note').textContent = `Your choices are still here. The RAW is now off by default, so ${moved} kept photos were switched to JPEG only.`;
+render();
+</script></html>

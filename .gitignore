@@ -1,0 +1,14 @@
+.DS_Store
+__pycache__/
+*.pyc
+*.skill
+
+# review output: holds previews of personal photos
+photo-review/
+_to_delete/
+previews/
+sheets/
+scores.csv
+review.csv
+review.html
+decisions*.csv
