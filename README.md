@@ -1,4 +1,4 @@
-# photo-focus-cull
+# photo-cull
 
 A Claude skill that helps you review camera photos and videos before you back them up. It finds shots that may be blurry or badly exposed, groups near-duplicates, and builds a local web page where you keep or reject each one.
 
@@ -28,7 +28,7 @@ pip install -r requirements.txt
 For Claude Code, clone or link this folder into your skills folder:
 
 ```sh
-ln -s "$(pwd)" ~/.claude/skills/photo-focus-cull
+ln -s "$(pwd)" ~/.claude/skills/photo-cull
 ```
 
 Then ask something like "review the photos on my SD card before I back them up".

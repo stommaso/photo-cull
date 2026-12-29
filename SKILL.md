@@ -1,9 +1,9 @@
 ---
-name: photo-focus-cull
+name: photo-cull
 description: Screen camera photos and videos for blurry, badly exposed and near-duplicate shots, suggest the best of each group, and build a page where the user keeps or rejects each one. Use when the user wants to check, cull or clean up pictures on an SD card, in a Google Drive folder or in any photo folder, or free up space before a backup.
 ---
 
-# Photo focus cull
+# Photo cull
 
 Shortlist weak and repeated shots, ideally before they are copied, so the user reviews tens or hundreds of pictures instead of thousands. The script only narrows the field. It cannot judge a photo, and film grain, shallow depth of field and deliberate soft or bright looks fool it, so never treat a flag as a reason to delete.
 
