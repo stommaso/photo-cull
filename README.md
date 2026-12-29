@@ -1,8 +1,8 @@
 # photo-cull
 
-A Claude skill that helps you review camera photos and videos before you back them up. It finds shots that may be blurry or badly exposed, groups near-duplicates, and builds a local web page where you keep or reject each one.
+> Review camera photos and videos before you back them up: find blurry shots and near-duplicates, then keep or reject each one in a local web page.
 
-It works on an SD card, a synced Google Drive folder or any other folder. The scripts also run on their own, without Claude.
+It's a Claude skill that works on an SD card, a synced Google Drive folder or any other folder. The scripts also run on their own, without Claude.
 
 ## What it does
 
@@ -104,3 +104,7 @@ The review folder holds previews of your photos. `.gitignore` excludes its usual
 | `scripts/review_page.py` | Builds the review page |
 | `scripts/review_template.html` | The page itself |
 | `scripts/set_aside.py` | Moves rejects to `_to_delete` |
+
+## Licence
+
+[MIT](LICENSE)
