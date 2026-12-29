@@ -73,6 +73,7 @@ button.hint{border-color:var(--keep);color:var(--keep)}
   <button id="undo" class="push" disabled>Undo</button><button id="load">Load decisions</button><input id="file" type="file" accept=".csv" hidden><button id="save" class="main">Save decisions</button></div>
  <div class="row"><div class="tabs" id="tabs"></div>
   <label class="dim">Reason <select id="reason"><option value="">All reasons</option><option value="similar">Similar shots</option><option value="soft">May be out of focus</option><option value="exposure">Too dark or bright</option><option value="clip">Short or black video</option><option value="suggested">Suggested to reject</option></select></label>
+  <label><input type="checkbox" id="hide"> Hide decided</label>
   <label class="dim row">Size <input id="size" type="range" min="220" max="620" value="260"></label>
   <span class="dim">Tick the RAW only for photos you may want to edit. Photos you leave alone are kept as JPEG only. Save the list of your choices in the same folder as this page: nothing is copied, moved or deleted.</span></div>
  <div id="note" role="status"></div>
@@ -101,8 +102,11 @@ for (const g of DATA) for (const p of g.items) { p.group = g; all.push(p) }
 const short = all.filter(p => p.tags.length);
 const def = () => 'jpeg', // the RAW is kept only when asked for
   get = p => ch[p.path] || def(p);
-const TABS = {short: ['Shortlist', p => p.tags.length], todo: ['Undecided', p => p.tags.length && !ch[p.path]], all: ['All', () => true], video: ['Videos', p => p.video], reject: ['Rejected', p => get(p) === 'reject']};
+const TABS = {short: ['To check', p => p.tags.length], video: ['Videos', p => p.video], all: ['All', () => true], reject: ['Rejected', p => get(p) === 'reject']};
 const LABEL = {similar: 'Similar shots', soft: 'May be out of focus', exposure: 'Exposure', suggested: 'Suggested to reject', pick: 'Suggested to keep', clip: 'Video to check'};
+// hiding applies to every tab but Rejected, where everything is decided
+const hiding = () => $('hide').checked && tab !== 'reject';
+const fits = (t, p) => TABS[t][1](p) && !($('hide').checked && t !== 'reject' && ch[p.path]);
 let tab = short.length ? 'short' : 'all', shown = [], cards = new Map(), cur = null;
 
 function choose(pairs) {
@@ -143,11 +147,12 @@ function paint() {
   let saved = 0; const n = {raw: 0, jpeg: 0, reject: 0};
   for (const p of all) { const v = get(p); n[v]++; saved += v === 'reject' ? p.jpg + p.rawsize : v === 'jpeg' ? p.rawsize : 0 }
   const done = short.filter(p => ch[p.path]).length;
-  $('progress').textContent = `${done} of ${short.length} shortlisted photos decided`;
+  const rest = all.filter(p => !p.tags.length && !ch[p.path]).length;
+  $('progress').textContent = `${done} of ${short.length} checked` + (rest ? `, ${rest} others not looked at` : done === short.length ? ', nothing left' : '');
   $('totals').textContent = `${n.reject} rejected, ${n.raw} kept with RAW. ${(saved / 1e9).toFixed(1)} GB left out`;
   $('bar').firstElementChild.style.width = 100 * done / (short.length || 1) + '%';
   $('undo').disabled = !undo.length;
-  for (const b of $('tabs').children) { b.setAttribute('aria-pressed', b.dataset.k === tab); b.textContent = `${TABS[b.dataset.k][0]} ${all.filter(TABS[b.dataset.k][1]).length}` }
+  for (const b of $('tabs').children) { b.setAttribute('aria-pressed', b.dataset.k === tab); b.textContent = `${TABS[b.dataset.k][0]} ${all.filter(p => fits(b.dataset.k, p)).length}` }
   for (const [p, c] of cards) { c.className = 'card ' + get(p) + (p.tags.includes('pick') ? ' pick' : ''); mark(p, c.lastElementChild) }
   if (cur) { mark(cur, $('vchoice')); [...$('strip').children].forEach((b, i) => b.className = get(cur.group.items[i]) + (cur.group.items[i] === cur ? ' cur' : '')) }
 }
@@ -164,12 +169,12 @@ function render() {
   let day, box, mine;
   for (const g of DATA) {
     // one matching photo brings its whole group, so there is something to compare it with
-    if (!g.items.some(p => TABS[tab][1](p) && (!r || p.tags.includes(r)))) continue;
+    if (!g.items.some(p => fits(tab, p) && (!r || p.tags.includes(r)))) continue;
     if (g.day !== day) {
       day = g.day; const list = mine = []; box = el('div', {className: 'groups'});
       const date = new Date(day + 'T12:00').toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
-      main.append(el('section', {}, el('div', {className: 'row'}, el('h2', {textContent: date}), el('span', {className: 'dim', textContent: 'All shown below:'}),
-        ...CH.slice(0, 2).map(([v, t]) => el('button', {textContent: t, onclick: () => choose(list.filter(p => get(p) !== 'reject').map(p => [p, v]))}))), box));
+      main.append(el('section', {}, el('div', {className: 'row'}, el('h2', {textContent: date}), el('span', {className: 'dim', textContent: 'Undecided ones this day:'}),
+        ...CH.slice(0, 2).map(([v, t]) => el('button', {textContent: t, onclick: () => { const left = list.filter(p => !ch[p.path]); if (left.length) choose(left.map(p => [p, v])) }}))), box));
     }
     const inner = el('div', {className: 'cards'});
     for (const p of g.items) {
@@ -181,7 +186,7 @@ function render() {
       el('span', {className: 'row acts'}, ...(hinted(g) ? [el('button', {className: 'hint', textContent: hintText(g), onclick: () => follow(g)})] : []), el('button', {textContent: 'Compare', onclick: () => open(g.items[0])}), el('button', {textContent: 'Keep all', onclick: () => keepAll(g)}), el('button', {textContent: 'Reject all', onclick: () => rejectAll(g)}))), inner));
     else box.append(inner);
   }
-  if (!shown.length) main.append(el('p', {className: 'empty', textContent: tab === 'todo' ? 'Nothing left to decide here. Press Save decisions when you are ready.' : 'No photos match this view.'}));
+  if (!shown.length) main.append(el('p', {className: 'empty', textContent: hiding() ? 'Everything here is decided. Untick Hide decided to see it again.' : 'No photos match this view.'}));
   paint();
 }
 
@@ -218,7 +223,7 @@ function open(p) {
   const big = new Image(); big.onload = () => { if (cur === p) { img.src = p.full; $('msg').textContent = '' } };
   big.onerror = () => { if (cur === p) $('msg').textContent = 'Preview only. Connect the card to see full detail.' }; big.src = p.full; }
   $('vname').textContent = p.name; $('vpos').textContent = `${p.time}, photo ${shown.indexOf(p) + 1} of ${shown.length}`;
-  $('vwhy').replaceChildren(...(p.tags.length || p.comment ? why(p, true) : ['Not on the shortlist.']));
+  $('vwhy').replaceChildren(...(p.tags.length || p.comment ? why(p, true) : ['Nothing flagged.']));
   choices(p, $('vchoice'), () => $('auto').checked && step(1));
   const many = p.group.items.length > 1; $('only').hidden = $('none').hidden = !many; $('use').hidden = !hinted(p.group); $('use').textContent = hintText(p.group);
   $('strip').replaceChildren(...(many ? p.group.items.map(q => el('button', {onclick: () => open(q)}, el('img', {src: q.preview, alt: q.name}))) : []));
@@ -274,7 +279,9 @@ $('file').onchange = async e => {
   if (mine.length) choose(mine.map(r => [by.get(r[a]), r[c]]));
   $('note').textContent = `Loaded ${mine.length} choices.` + (made.length > mine.length ? ` ${made.length - mine.length} were for photos not on this page.` : '');
 };
-$('reason').onchange = render; $('size').oninput = e => document.documentElement.style.setProperty('--size', e.target.value + 'px');
+$('reason').onchange = render;
+try { $('hide').checked = localStorage.getItem(KEY + ':hide') === '1' } catch (e) {}
+$('hide').onchange = () => { try { localStorage.setItem(KEY + ':hide', $('hide').checked ? '1' : '') } catch (e) {} render(); scrollTo(0, 0) }; $('size').oninput = e => document.documentElement.style.setProperty('--size', e.target.value + 'px');
 let file = null; // where to save, remembered until the page is closed
 $('save').onclick = async () => {
   const q = s => '"' + String(s).replace(/"/g, '""') + '"';
