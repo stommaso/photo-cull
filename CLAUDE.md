@@ -29,5 +29,6 @@ All state lives in `_photo-review/`, inside the photo folder or beside a card's 
   ```
 
   Then check Save, reload, undo and the keyboard shortcuts, and run `set_aside.py` without `--go`.
+- For visual changes to the page, use the [Impeccable](https://impeccable.style/) design skill if it is installed (`critique`, then `polish`). Its suggestions don't override the rules above: no dependencies, no network requests.
 - When behaviour or options change, update `SKILL.md` and `README.md` too. When the page looks different, update the screenshots in `docs/`.
 - This repository is public. Never commit real photos, previews, review output or personal paths. Screenshots use drawn illustrations only.

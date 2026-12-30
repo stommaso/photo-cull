@@ -151,6 +151,10 @@ The review folder holds previews of your photos, and it syncs or travels with th
 | `scripts/set_aside.py` | Moves rejects to `_to_delete` |
 | `docs/` | Screenshots for this README |
 
+## Credits
+
+The review page design was guided by [Impeccable](https://impeccable.style/).
+
 ## Licence
 
 [MIT](LICENSE)
