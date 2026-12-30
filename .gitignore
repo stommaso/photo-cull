@@ -5,6 +5,7 @@ __pycache__/
 
 # review output: holds previews of personal photos
 photo-review/
+_photo-review/
 _to_delete/
 previews/
 sheets/

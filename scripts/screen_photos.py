@@ -86,7 +86,14 @@ def shared(a, b):
     _, ok = cv2.findHomography(a[1][[m.queryIdx for m in pairs]], b[1][[m.trainIdx for m in pairs]], cv2.RANSAC, 8)
     return 0 if ok is None else int(ok.sum())
 
-def compare(rows, out, deadline):
+def short(path, src):
+    """Paths are stored relative to the source, so a review can be continued on another computer."""
+    return os.path.relpath(path, src).replace(os.sep, '/') if path else ''
+
+def full(path, src):
+    return os.path.normpath(os.path.join(src, path)) if path else ''
+
+def compare(rows, out, src, deadline):
     """Compare each photo with the one before it: {(path, path): shared details}, or None if time runs out."""
     cache, found, last = os.path.join(out, 'matches.csv'), {}, (None, None)
     if os.path.exists(cache):
@@ -94,7 +101,7 @@ def compare(rows, out, deadline):
     rows = sorted((r for r in rows if r['kind'] == 'photo'), key=lambda r: (r['taken'], r['path']))
     with open(cache, 'a', newline='') as f:
         for q, r in zip(rows, rows[1:]):
-            key = (q['path'], r['path'])
+            key = (short(q['path'], src), short(r['path'], src))
             if key in found or r['taken'] - q['taken'] > 90: continue
             if time.time() > deadline: return None
             a = last[1] if last[0] == q['path'] else points(q['path'])
@@ -102,7 +109,7 @@ def compare(rows, out, deadline):
             found[key] = shared(a, b); csv.writer(f).writerow([*key, found[key]]); f.flush()
     return found
 
-def flag(rows, matches):
+def flag(rows, matches, src):
     """Return (row, group, reasons): similar shots, single shots that look soft or badly exposed, then every video."""
     videos = sorted((r for r in rows if r['kind'] == 'video'), key=lambda r: (r['taken'], r['path']))
     rows = [r for r in rows if r['kind'] == 'photo']
@@ -123,7 +130,7 @@ def flag(rows, matches):
         if gap > 90: return False
         a, b = a - a.mean(), b - b.mean()  # another take of the same scene, even if the exposure changed
         layout = (a * b).sum() / max(np.sqrt((a * a).sum() * (b * b).sum()), 1)
-        same = matches.get((q['path'], r['path']), 0)
+        same = matches.get((short(q['path'], src), short(r['path'], src)), 0)
         return layout >= 0.85 or same >= 35 or layout >= 0.75 and same >= 15
     groups, group = [], []
     for r in sorted(rows, key=lambda r: (r['taken'], r['path'])):
@@ -171,20 +178,30 @@ def pages(flagged, size=16):
         out[-1].append(item); last = item[1]
     return [p for p in out if p]
 
+def base_of(src):
+    """Where the review folder lives: in the photo folder itself, or beside DCIM on a camera card."""
+    return os.path.dirname(src) if os.path.basename(src).upper() == 'DCIM' else src
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('source'); p.add_argument('--out', required=True)
+    p.add_argument('source'); p.add_argument('--out', help='review folder; by default _photo-review inside the source, or beside DCIM on a card')
+    p.add_argument('--name', default='', help='subfolder of _photo-review, for example 2026-04, to keep several reviews of one card apart')
     p.add_argument('--budget', type=float, default=140, help='seconds; rerun until it reports DONE')
     p.add_argument('--limit', type=int, default=0, help='only the first N photos, for a trial')
     p.add_argument('--from', dest='first', help='only files dated from this day, YYYY-MM-DD')
     p.add_argument('--to', dest='last', help='only files dated up to this day, YYYY-MM-DD')
     p.add_argument('--online', choices=['ask', 'skip', 'download'], default='ask', help='what to do with cloud files that are not on this computer')
+    p.add_argument('--empty-ok', action='store_true', help='go on although some folders look empty')
     a = p.parse_args()
     t0 = time.time()
-    src, out = os.path.realpath(a.source), os.path.realpath(a.out)
-    if os.path.commonpath([src, out]) == src: sys.exit('--out must be outside the source')
+    src = os.path.realpath(a.source)
+    if not os.path.isdir(src): sys.exit(f'cannot find {src}')
+    out = os.path.realpath(a.out or os.path.join(base_of(src), '_photo-review', a.name))
+    if (out + os.sep).startswith(src + os.sep) and '_photo-review' not in os.path.relpath(out, src).split(os.sep): sys.exit('inside the source, the review folder must be called _photo-review')
+    empty = [os.path.relpath(d, src) for d, ds, fs in os.walk(src) if not ds and not fs and not {'_to_delete', '_photo-review'} & set(d.split(os.sep))]
+    if empty and not a.empty_ok: sys.exit(f"these folders look empty: {', '.join(empty)}. A cloud folder can look empty until it is opened on this computer. Open them, or add --empty-ok if they really are empty.")
     os.makedirs(os.path.join(out, 'sheets'), exist_ok=True)
-    photos = sorted(os.path.join(d, f) for d, _, fs in os.walk(src) if '_to_delete' not in d.split(os.sep) for f in fs
+    photos = sorted(os.path.join(d, f) for d, _, fs in os.walk(src) if not {'_to_delete', '_photo-review'} & set(d.split(os.sep)) for f in fs
                     if f.lower().endswith(PHOTO + VIDEO) and not f.startswith('._'))
     photos.sort(key=lambda x: x.lower().endswith(VIDEO))  # videos last
     day = lambda x: dt.date.fromtimestamp(os.path.getmtime(x)).isoformat()
@@ -202,9 +219,10 @@ def main():
             for r in csv.DictReader(f):
                 if 'kind' not in r: r.update(kind='photo', secs=0, raw=raw_of(r['path']))  # made by an older version
                 for k in ('taken', 'sharp', 'fx', 'fy', 'dark', 'bright', 'secs'): r[k] = float(r[k])
+                r.update(path=full(r['path'], src), raw=full(r['raw'], src))
                 done[r['path']] = r
         with open(cache, 'w', newline='') as f:
-            w = csv.DictWriter(f, FIELDS); w.writeheader(); w.writerows(done.values())
+            w = csv.DictWriter(f, FIELDS); w.writeheader(); w.writerows(dict(r, path=short(r['path'], src), raw=short(r['raw'], src)) for r in done.values())
     new = not os.path.exists(cache)
     offset = None  # file dates can be hours off the camera clock
     with open(cache, 'a', newline='') as f:
@@ -220,19 +238,19 @@ def main():
             try: r = measure_video(path, offset) if path.lower().endswith(VIDEO) else measure(path)
             except Exception as e:
                 print('UNREADABLE', path, e); continue
-            w.writerow(r); f.flush(); done[path] = r
+            w.writerow(dict(r, path=short(path, src), raw=short(r['raw'], src))); f.flush(); done[path] = r
     left = [x for x in photos if x not in done]
     print(f'scored {len(photos) - len(left)} of {len(photos)}')
     if left and time.time() - t0 > a.budget: return print('RERUN to continue')
     rows = [done[x] for x in photos if x in done]
-    matches = compare(rows, out, t0 + a.budget)
+    matches = compare(rows, out, src, t0 + a.budget)
     if matches is None: return print('RERUN to finish comparing photos')
-    flagged = flag(rows, matches)
+    flagged = flag(rows, matches, src)
     manifest = os.path.join(out, 'review.csv'); old = {}
     if os.path.exists(manifest):
         with open(manifest, newline='') as f:
-            old = {r['file']: r for r in csv.DictReader(f)}
-    names, listing = '\n'.join(['groups'] + [r['path'] for r, _, _ in flagged]), os.path.join(out, 'sheets', 'shortlist.txt')
+            old = {full(r['file'], src): r for r in csv.DictReader(f)}
+    names, listing = '\n'.join(['groups'] + [short(r['path'], src) for r, _, _ in flagged]), os.path.join(out, 'sheets', 'shortlist.txt')
     if not os.path.exists(listing) or open(listing).read() != names:
         with open(listing, 'w') as f: f.write(names)  # sheets older than this file are redrawn
     sheets = pages(flagged)
@@ -241,7 +259,7 @@ def main():
         for n, page in enumerate(sheets, 1):
             for r, burst, why in page:
                 mine = old.get(r['path'], {})  # keep notes already made
-                w.writerow([r['path'], r['raw'], burst, r['sharp'], why, mine.get('action') or 'undecided', mine.get('comment') or '', n])
+                w.writerow([short(r['path'], src), short(r['raw'], src), burst, r['sharp'], why, mine.get('action') or 'undecided', mine.get('comment') or '', n])
     for n, page in enumerate(sheets, 1):
         name = os.path.join(out, 'sheets', f'sheet_{n:03}.jpg')
         if os.path.exists(name) and os.path.getmtime(name) >= os.path.getmtime(listing): continue

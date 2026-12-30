@@ -94,7 +94,7 @@ button.hint{border-color:var(--keep);color:var(--keep)}
    <label>Photo size <input id="size" type="range" min="160" max="560" value="260"></label>
    <button id="load">Load saved decisions</button><input id="file" type="file" accept=".csv" hidden>
    <p>Click a photo to open it. With a photo selected, press 1 to keep, 2 to keep with RAW, 3 to reject, U to undo.</p>
-   <p>Saving writes a list of your choices next to this page. It never copies, moves or deletes a photo.</p></div></details>
+   <p>Saving asks once for the folder of this page and keeps your choices there, so you can continue on another computer. It never copies, moves or deletes a photo.</p></div></details>
   <button id="undo" class="push" disabled>Undo</button><button id="save">Save decisions</button><button id="start"></button></div>
  <div id="status"><span id="progress"></span><span id="totals"></span></div>
  <div id="lost" hidden><button id="showlost"></button> <span class="dim">Check that this is what you want.</span></div>
@@ -112,6 +112,7 @@ button.hint{border-color:var(--keep);color:var(--keep)}
   <div id="zoom"><button id="zout" aria-label="Zoom out">−</button><button id="zoomv" title="Click the photo to zoom, drag to move">Fit</button><button id="zin" aria-label="Zoom in">+</button></div>
  </div>
 </div>
+<script src="decisions.js"></script>
 <script>
 const DATA = __DATA__, KEY = 'cull:' + __KEY__, OLDKEY = 'cull:' + __OLDKEY__;
 const $ = id => document.getElementById(id), el = (t, props, ...kids) => { const e = Object.assign(document.createElement(t), props); e.append(...kids); return e };
@@ -121,6 +122,10 @@ try {
   ch = JSON.parse(now || localStorage.getItem(KEY) || localStorage.getItem(OLDKEY)) || {};
   if (!now) for (const k in ch) if (ch[k] === 'raw') { ch[k] = 'jpeg'; moved++ } // RAW used to be ticked by default, so it was not a real choice
 } catch (e) {}
+// decisions.js sits next to this page and travels with it: use it when it is newer than what this browser remembers
+let when = 0, loaded = ''; try { when = +localStorage.getItem(KEY + ':when') || 0 } catch (e) {}
+if (window.SAVED && SAVED.id === KEY && SAVED.at > when) { ch = {...SAVED.ch}; when = SAVED.at; moved = 0; loaded = `Loaded your choices saved on ${new Date(when).toLocaleString()}.` }
+const touch = () => { when = Date.now(); try { localStorage.setItem(KEY + ':when', when) } catch (e) {} };
 const all = [], undo = [], CH = [['jpeg', 'Keep'], ['raw', 'Keep with RAW'], ['reject', 'Reject']];
 for (const g of DATA) for (const p of g.items) { p.group = g; all.push(p) }
 const short = all.filter(p => p.tags.length);
@@ -131,18 +136,19 @@ const LABEL = {similar: 'Similar shots', soft: 'May be out of focus', exposure: 
 // hiding applies to every tab but Rejected, where everything is decided
 const hiding = () => $('hide').checked && tab !== 'reject';
 const fits = (t, p) => TABS[t][1](p) && !($('hide').checked && t !== 'reject' && ch[p.path]);
-let savedAs = ''; try { savedAs = localStorage.getItem(KEY + ':saved') || '' } catch (e) {}
+let savedAs = ''; try { savedAs = loaded ? JSON.stringify(ch) : localStorage.getItem(KEY + ':saved') || '' } catch (e) {}
 let rests = [], hints = [];
 let tab = short.length ? 'short' : 'all', shown = [], cards = new Map(), cur = null;
 
 function choose(pairs) {
   undo.push(pairs.map(([p]) => [p, ch[p.path]]));
   for (const [p, v] of pairs) ch[p.path] = v === 'raw' && !p.raw ? 'jpeg' : v;
-  paint();
+  touch(); paint();
 }
 function takeBack() {
   const last = undo.pop(); if (!last) return;
   for (const [p, v] of last) if (v) ch[p.path] = v; else delete ch[p.path];
+  touch();
   paint(); if (cur) { open(last.at || (last.length === 1 ? last[0][0] : cur)); say('Undone') }
 }
 const long = s => s < 60 ? Math.round(s) + ' s' : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
@@ -368,24 +374,31 @@ $('find').oninput = render;
 try { $('hide').checked = localStorage.getItem(KEY + ':hide') === '1' } catch (e) {}
 $('hide').onchange = () => { try { localStorage.setItem(KEY + ':hide', $('hide').checked ? '1' : '') } catch (e) {} render(); scrollTo(0, 0) }; $('size').oninput = e => document.documentElement.style.setProperty('--h', e.target.value + 'px');
 const saved = () => { savedAs = JSON.stringify(ch); try { localStorage.setItem(KEY + ':saved', savedAs) } catch (e) {} paint() };
-let file = null; // where to save, remembered until the page is closed
+let folder = null; // the folder of this page, asked once until the page is closed
+const next = ' No photo was moved. Tell Claude when you are done.';
 $('save').onclick = async () => {
   const q = s => '"' + String(s).replace(/"/g, '""') + '"';
   const text = [['file', 'raw_pair', 'choice', 'decided'], ...all.map(p => [p.path, p.raw, get(p), ch[p.path] ? 'yes' : 'no'])].map(r => r.map(q).join(',')).join('\n');
-  const next = ' No photo was moved. Tell Claude when you are done.';
-  if (window.showSaveFilePicker) {
-    try {
-      file = file || await showSaveFilePicker({suggestedName: 'decisions.csv', id: 'photo-review', startIn: 'pictures', types: [{description: 'Decisions', accept: {'text/csv': ['.csv']}}]});
-      const w = await file.createWritable(); await w.write(text); await w.close();
-      $('note').textContent = `Saved ${file.name} at ${new Date().toLocaleTimeString()}.` + next; saved(); return;
-    } catch (e) {
-      if (e.name === 'AbortError') { $('note').textContent = 'Not saved.'; return }
-      file = null; // fall back to a download
+  const download = () => {
+    el('a', {href: URL.createObjectURL(new Blob([text], {type: 'text/csv'})), download: 'decisions.csv'}).click();
+    $('note').textContent = 'Saved decisions.csv to your downloads. Move it into the folder of this page.' + next; saved();
+  };
+  const instead = text => $('note').replaceChildren(text + ' ', el('button', {textContent: 'Download the list instead', onclick: download}));
+  if (!window.showDirectoryPicker) return download();
+  try {
+    if (!folder) {
+      const d = await showDirectoryPicker({id: 'photo-review', mode: 'readwrite'});
+      try { await d.getFileHandle('review.html') } catch (e) { return instead(`"${d.name}" is not the folder of this page. Press Save again and pick the one that holds review.html.`) }
+      folder = d;
     }
-  }
-  el('a', {href: URL.createObjectURL(new Blob([text], {type: 'text/csv'})), download: 'decisions.csv'}).click();
-  $('note').textContent = 'Saved decisions.csv to your downloads. Move it into the folder of this page.' + next; saved();
+    const write = async (name, body) => { const w = await (await folder.getFileHandle(name, {create: true})).createWritable(); await w.write(body); await w.close() };
+    touch();
+    await write('decisions.csv', text);
+    await write('decisions.js', 'window.SAVED = ' + JSON.stringify({id: KEY, at: when, ch}) + ';'); // read back when the page is opened, here or on another computer
+    $('note').textContent = `Saved at ${new Date().toLocaleTimeString()} in ${folder.name}.` + next; saved();
+  } catch (e) { folder = null; instead(e.name === 'AbortError' ? 'Not saved: no folder was chosen.' : 'Your browser could not write to that folder.') }
 };
+if (loaded) $('note').textContent = loaded;
 if (moved) $('note').textContent = `Your choices are still here. The RAW is now off by default, so ${moved} kept photos were switched to JPEG only.`;
 render();
 </script></html>

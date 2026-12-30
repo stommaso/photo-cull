@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build review.html in the review folder made by screen_photos.py. Reads the photos only."""
-import argparse, csv, datetime as dt, json, os, sys, time
+import argparse, csv, datetime as dt, json, os, sys, time, uuid
+from urllib.parse import quote
 import cv2
 from PIL import Image, ImageOps
 
@@ -34,18 +35,26 @@ def explain(rows):
             if 'pick' in tags: tags.remove('pick')
     return out
 
+def base_of(src):
+    """Where the review folder lives: in the photo folder itself, or beside DCIM on a camera card."""
+    return os.path.dirname(src) if os.path.basename(src).upper() == 'DCIM' else src
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('out', help='review folder made by screen_photos.py')
+    p.add_argument('out', nargs='?', help='review folder made by screen_photos.py; by default the one inside the source')
+    p.add_argument('--name', default='', help='the --name given to screen_photos.py')
     p.add_argument('--source', required=True, help='the folder screen_photos.py was given')
     p.add_argument('--shown-as', help="that folder's path on the user's computer, if the script sees it under another one")
     p.add_argument('--budget', type=float, default=140)
-    a = p.parse_args(); t0 = time.time(); out = os.path.realpath(a.out)
+    a = p.parse_args(); t0 = time.time(); src = os.path.realpath(a.source)
+    if not os.path.isdir(src): sys.exit(f'cannot find {a.source} (is the card connected?)')
+    out = os.path.realpath(a.out or os.path.join(base_of(src), '_photo-review', a.name))
+    full = lambda x: os.path.normpath(os.path.join(src, x)) if x else ''
     with open(os.path.join(out, 'scores.csv'), newline='') as f:
-        rows = sorted(csv.DictReader(f), key=lambda r: (float(r['taken']), r['path']))
+        rows = [dict(r, path=full(r['path']), raw=full(r['raw'])) for r in csv.DictReader(f)]
+    rows.sort(key=lambda r: (float(r['taken']), r['path']))
     with open(os.path.join(out, 'review.csv'), newline='') as f:
-        review = {r['file']: r for r in csv.DictReader(f)}
-    if not os.path.isdir(a.source): sys.exit(f'cannot find {a.source} (is the card connected?)')
+        review = {full(r['file']): dict(r, file=full(r['file'])) for r in csv.DictReader(f)}
     os.makedirs(os.path.join(out, 'previews'), exist_ok=True)
     together = {}
     for r in review.values(): together.setdefault(r['burst'] or r['file'], []).append(r)
@@ -84,16 +93,20 @@ def main():
         if burst and burst == last and groups[-1]['day'] == day: groups[-1]['items'].append(item)
         else: groups.append(dict(day=day, items=[item]))
         last = burst
-    src, seen = os.path.realpath(a.source), a.shown_as or os.path.realpath(a.source)
+    seen, together = a.shown_as or src, (out + os.sep).startswith(base_of(src) + os.sep)  # in the same place: link the photos relative to the page
+    mark = os.path.join(out, 'review_id.txt')  # ties saved choices to this review, on any computer
+    if not os.path.exists(mark):
+        with open(mark, 'w') as f: f.write(uuid.uuid4().hex)
+    with open(mark) as f: key = f.read().strip()
     for g in groups:
         for item in g['items']:
             rel = os.path.relpath(item['path'], src)
-            item['full'] = 'file://' + os.path.join(seen, rel).replace('%', '%25').replace('#', '%23').replace('?', '%3F')
-            item['path'] = rel
-            item['raw'] = os.path.relpath(item['raw'], src) if item['raw'] else ''
+            item['full'] = quote(os.path.relpath(item['path'], out).replace(os.sep, '/')) if together else 'file://' + quote(os.path.join(seen, rel))
+            item['path'] = rel.replace(os.sep, '/')
+            item['raw'] = os.path.relpath(item['raw'], src).replace(os.sep, '/') if item['raw'] else ''
     safe = lambda x: json.dumps(x).replace('<', '\\u003c')
     with open(os.path.join(out, 'review.html'), 'w', encoding='utf-8') as f:
-        f.write(open(PAGE, encoding='utf-8').read().replace('__KEY__', safe(seen + '|' + os.path.basename(out))).replace('__OLDKEY__', safe(out)).replace('__DATA__', safe(groups)))
+        f.write(open(PAGE, encoding='utf-8').read().replace('__KEY__', safe(key)).replace('__OLDKEY__', safe(seen + '|' + os.path.basename(out))).replace('__DATA__', safe(groups)))
     print(f'DONE: {len(rows)} photos in {out}/review.html')
 
 if __name__ == '__main__': main()
