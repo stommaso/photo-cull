@@ -144,6 +144,7 @@ The review folder holds previews of your photos, and it syncs or travels with th
 | File | Purpose |
 |---|---|
 | `SKILL.md` | Instructions Claude follows |
+| `CLAUDE.md` | Notes for changing the code with Claude Code |
 | `scripts/screen_photos.py` | Scan, shortlist and contact sheets |
 | `scripts/review_page.py` | Builds the review page |
 | `scripts/review_template.html` | The page itself |
